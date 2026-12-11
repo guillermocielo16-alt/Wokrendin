@@ -593,14 +593,24 @@
  }  
   
  const ANCHOR_223 = new Date(2026, 0, 5, 12, 0, 0);   
- const PATTERN_AB_2 = [1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0];  
+ const PATTERN_AB_2 = [1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0];
+ // Única fuente de rotación 2027 para el Calendario 2 y sus coincidencias.
+ // 1 = A/B trabaja y C/D descansa, desde 01-01-2027.
+ const PATTERN_AB_C2_2027 = [1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1];  
    
- function isRestDayCD(d) {  
- const dMid = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);  
- const diffDays = Math.floor((dMid - ANCHOR_223) / 86400000);  
- let phase = diffDays % 14;  
- if (phase < 0) phase += 14;  
- return PATTERN_AB_2[phase] === 1;   
+ function isRestDayCD(d) {
+ // La coincidencia del Calendario 1 debe consultar la MISMA secuencia
+ // que el Calendario 2: C/D descansa cuando A/B trabaja.
+ if (d.getFullYear() === 2027) {
+   const day2027 = Math.round((Date.UTC(2027, d.getMonth(), d.getDate()) -
+     Date.UTC(2027, 0, 1)) / 86400000);
+   return PATTERN_AB_C2_2027[day2027 % 14] === 1;
+ }
+ const dMid = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
+ const diffDays = Math.floor((dMid - ANCHOR_223) / 86400000);
+ let phase = diffDays % 14;
+ if (phase < 0) phase += 14;
+ return PATTERN_AB_2[phase] === 1;
  }  
  </script>  
   
@@ -1551,10 +1561,7 @@
   
  // ================= SCRIPTS CALENDARIO 2 =================  
  (function() {  
- // Exclusivo del Calendario 2: secuencia del calendario impreso 2027.
- // 1 = trabajo Grupo A/B; 0 = trabajo Grupo C/D. Base: 01-01-2027.
- const PATTERN_AB_C2_2027 = [1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1];
-
+ // Calendario 2 usa isRestDayCD(): misma secuencia para ambos calendarios.
  function dayInfoC2(d) {
  const dMid = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
  const diffDays = Math.floor((dMid - ANCHOR_223) / 86400000);
@@ -1566,7 +1573,7 @@
    // Cálculo por días civiles: no desplazar la fase por horario de verano.
    const day2027 = Math.round((Date.UTC(2027, d.getMonth(), d.getDate()) -
      Date.UTC(2027, 0, 1)) / 86400000);
-   isAB = PATTERN_AB_C2_2027[day2027 % 14] === 1;
+   isAB = isRestDayCD(d);
    // Cambios señalados en verde: 1 y 3 feb, cada 56 días.
    const fromFeb1 = day2027 - 31;
    isCambio = fromFeb1 >= 0 &&
