@@ -598,6 +598,16 @@
  // 1 = A/B trabaja y C/D descansa, desde 01-01-2027.
  const PATTERN_AB_C2_2027 = [1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1];  
    
+ function selectedComparisonGroupC2() {
+   // Grupo compartido entre las dos pantallas; se guarda localmente, sin servicios.
+   return localStorage.getItem('c2_selected_group') === 'AB' ? 'AB' : 'CD';
+ }
+
+ function isSelectedGroupRestC2(d) {
+   const cdRests = isRestDayCD(d);
+   return selectedComparisonGroupC2() === 'CD' ? cdRests : !cdRests;
+ }
+
  function isRestDayCD(d) {
  // La coincidencia del Calendario 1 debe consultar la MISMA secuencia
  // que el Calendario 2: C/D descansa cuando A/B trabaja.
@@ -827,7 +837,9 @@
  cal1.style.display = 'block';  
  cal2.style.display = 'none';  
  document.documentElement.classList.remove('cal2-active');  
- localStorage.setItem('preferred_calendar', 'cal1');  
+ localStorage.setItem('preferred_calendar', 'cal1');
+ // Actualizar inmediatamente el Calendario 1 al volver desde A/B o C/D.
+ document.dispatchEvent(new Event('miturno:cal2-group-updated'));
  } else {  
  cal1.style.display = 'none';  
  cal2.style.display = 'block';  
@@ -1008,8 +1020,8 @@
  const type = statusEqA(d, teamState);  
  let extraHtml = '';  
    
- if (showStars && type === 'descanso' && isRestDayCD(d)) { extraHtml += '<div class="coincidence-star" title="Descanso compartido" aria-label="Descanso compartido">⭐</div>'; }  
- if (showGuardias && statusEqA(d, 'A') === 'guardia' && isRestDayCD(d)) { extraHtml += '<div class="coincidence-guardia" title="Guardia del Equipo A" aria-label="Guardia del Equipo A">🛡️</div>'; }  
+ if (showStars && type === 'descanso' && isSelectedGroupRestC2(d)) { extraHtml += '<div class="coincidence-star" title="Descanso compartido" aria-label="Descanso compartido">⭐</div>'; }  
+ if (showGuardias && statusEqA(d, 'A') === 'guardia' && isSelectedGroupRestC2(d)) { extraHtml += '<div class="coincidence-guardia" title="Guardia del Equipo A" aria-label="Guardia del Equipo A">🛡️</div>'; }  
   
  const div = document.createElement('div');  
  div.className = 'strip-day ' + type + (sameDay(d,today) ? ' today' : '');  
@@ -1105,8 +1117,8 @@
  cell.className = cls;  
    
  let extraHtml = '';  
- if (showStars && type === 'descanso' && isRestDayCD(d)) { extraHtml += '<div class="coincidence-star" title="Descanso compartido" aria-label="Descanso compartido">⭐</div>'; }  
- if (showGuardias && statusEqA(d, 'A') === 'guardia' && isRestDayCD(d)) { extraHtml += '<div class="coincidence-guardia" title="Guardia del Equipo A" aria-label="Guardia del Equipo A">🛡️</div>'; }  
+ if (showStars && type === 'descanso' && isSelectedGroupRestC2(d)) { extraHtml += '<div class="coincidence-star" title="Descanso compartido" aria-label="Descanso compartido">⭐</div>'; }  
+ if (showGuardias && statusEqA(d, 'A') === 'guardia' && isSelectedGroupRestC2(d)) { extraHtml += '<div class="coincidence-guardia" title="Guardia del Equipo A" aria-label="Guardia del Equipo A">🛡️</div>'; }  
  if (onVacation) { extraHtml += '<div class="coincidence-vacation" title="Vacaciones" aria-label="Vacaciones">🌴</div>'; }  
    
  if (HOLIDAYS.has(isoDate(d))) { extraHtml += '<div class="coincidence-festivo" title="Día Festivo" aria-label="Día Festivo">🎺</div>'; }  
@@ -1125,7 +1137,16 @@
  }  
  }  
   
- function renderAll(){   
+ function updateComparisonLabelsC1() {
+   const groupName = selectedComparisonGroupC2() === 'AB' ? 'A y B' : 'C y D';
+   document.querySelector('label[for="starToggle"]').textContent =
+     '⭐ Resaltar descansos compartidos con el Grupo ' + groupName;
+   document.querySelector('label[for="guardiaToggle"]').textContent =
+     '🛡️ Resaltar guardia (Equipo A) en días de descanso (Grupo ' + groupName + ')';
+ }
+
+ function renderAll(){
+ updateComparisonLabelsC1();
  renderTeamPicker();   
  renderStatus();   
  renderStrip();   
@@ -1467,8 +1488,13 @@
   document.getElementById('goBtn').onclick = goToDate;  
  document.getElementById('datePick').addEventListener('change', goToDate);  
  document.getElementById('starToggle').addEventListener('change', () => { renderStrip(); renderMonth(); });  
- document.getElementById('guardiaToggle').addEventListener('change', () => { renderStrip(); renderMonth(); });  
-  
+ document.getElementById('guardiaToggle').addEventListener('change', () => { renderStrip(); renderMonth(); });
+ document.addEventListener('miturno:cal2-group-updated', () => {
+   updateComparisonLabelsC1();
+   renderStrip();
+   renderMonth();
+ });
+ 
  const _origRenderAll = renderAll;  
  renderAll = function(){ _origRenderAll(); if(selectedDate) goToDate(); };  
   
@@ -1752,13 +1778,24 @@
  }  
  }  
   
- function updateView() {  
+ function updateView() {
+   const selectedGroup = document.getElementById('teamSelect').value;
+   if (selectedGroup === 'AB' || selectedGroup === 'CD') {
+     localStorage.setItem('c2_selected_group', selectedGroup);
+   }
+   document.dispatchEvent(new Event('miturno:cal2-group-updated'));
  renderSingleMonth(currentRenderYear, currentRenderMonth);  
  if (document.getElementById('inputDate2').value) {  
  checkFutureDate(false);  
  }  
  renderStrip2();  
  }  
+ // Restaurar la preferencia tras cerrar y reabrir la aplicación.
+ const persistedGroup = selectedComparisonGroupC2();
+ document.getElementById('teamSelect').value = persistedGroup;
+ document.querySelectorAll('#teamPills .team-pill').forEach(pill => {
+   pill.classList.toggle('active', pill.dataset.value === persistedGroup);
+ });
  document.getElementById('teamSelect').addEventListener('change', updateView);  
  document.getElementById('checkDateBtn').addEventListener('click', () => checkFutureDate());  
   
