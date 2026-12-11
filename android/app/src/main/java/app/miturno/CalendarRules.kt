@@ -35,9 +35,25 @@ object CalendarRules {
 
     fun restCD(date: LocalDate) = pattern[Math.floorMod(delta223(date), 14).toInt()] == 1
 
-    fun work223(date: LocalDate, group: String) = if (group == "AB") restCD(date) else !restCD(date)
+    // Patrón impreso 2027 sólo para el Calendario 2.
+    // El cálculo original restCD() se conserva intacto para los usos del Calendario 1.
+    private val patternAB2027 = intArrayOf(1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1)
 
-    fun change223(date: LocalDate) = delta223(date) % 56L == 0L
+    fun work223(date: LocalDate, group: String): Boolean {
+        val abWorks = if (date.year == 2027) {
+            val days = ChronoUnit.DAYS.between(LocalDate.of(2027, 1, 1), date)
+            patternAB2027[Math.floorMod(days, 14L).toInt()] == 1
+        } else restCD(date)
+        return if (group == "AB") abWorks else !abWorks
+    }
+
+    fun change223(date: LocalDate): Boolean {
+        if (date.year == 2027) {
+            val days = ChronoUnit.DAYS.between(LocalDate.of(2027, 2, 1), date)
+            return days >= 0 && (days % 56L == 0L || days % 56L == 2L)
+        }
+        return delta223(date) % 56L == 0L
+    }
 
     fun holiday(date: LocalDate) = date.toString() in holidays
 
