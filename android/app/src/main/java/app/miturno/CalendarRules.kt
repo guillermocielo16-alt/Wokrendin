@@ -33,19 +33,21 @@ object CalendarRules {
 
     fun delta223(date: LocalDate) = ChronoUnit.DAYS.between(LocalDate.of(2026, 1, 5), date)
 
-    fun restCD(date: LocalDate) = pattern[Math.floorMod(delta223(date), 14).toInt()] == 1
-
-    // Patrón impreso 2027 sólo para el Calendario 2.
-    // El cálculo original restCD() se conserva intacto para los usos del Calendario 1.
+    // Fuente única para la rotación 2027 y las coincidencias del Calendario 1.
+    // 1 = A/B trabaja, por tanto C/D descansa. Las demás fechas conservan el cálculo original.
     private val patternAB2027 = intArrayOf(1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1)
 
-    fun work223(date: LocalDate, group: String): Boolean {
-        val abWorks = if (date.year == 2027) {
+    fun restCD(date: LocalDate): Boolean {
+        if (date.year == 2027) {
             val days = ChronoUnit.DAYS.between(LocalDate.of(2027, 1, 1), date)
-            patternAB2027[Math.floorMod(days, 14L).toInt()] == 1
-        } else restCD(date)
-        return if (group == "AB") abWorks else !abWorks
+            return patternAB2027[Math.floorMod(days, 14L).toInt()] == 1
+        }
+        return pattern[Math.floorMod(delta223(date), 14).toInt()] == 1
     }
+
+    // Los turnos A/B y C/D y los marcadores leen el mismo resultado en cada fecha.
+    fun work223(date: LocalDate, group: String) =
+        if (group == "AB") restCD(date) else !restCD(date)
 
     fun change223(date: LocalDate): Boolean {
         if (date.year == 2027) {
