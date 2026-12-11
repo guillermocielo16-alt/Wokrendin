@@ -1394,8 +1394,8 @@ class MainActivity : Activity() {
         remindersLegend.addView(reminderBulb(15))
         add(remindersLegend, text("Recordatorios", 11, dim))
         add(p, remindersLegend)
-        toggle(p, "⭐ Resaltar descansos compartidos con C/D", "stars")
-        toggle(p, "🛡 Resaltar guardia de A en descanso C/D", "guardsVisible")
+        toggle(p, "⭐ Resaltar descansos compartidos con ${if (group == "AB") "A/B" else "C/D"}", "stars")
+        toggle(p, "🛡 Resaltar guardia de A en descanso ${if (group == "AB") "A/B" else "C/D"}", "guardsVisible")
     }
 
     private fun toggle(p: LinearLayout, label: String, key: String) {
@@ -1505,7 +1505,8 @@ else->"Disponible"}else""}",
                 p.textSize = dp(if (second) 13 else 12).toFloat()
                 canvas.drawText(day.toString(), x + cw / 2, y + ch / 2 + dp(4), p)
                 var marks = ""
-                val rests = if (second) t == "descanso" else CalendarRules.restCD(d)
+                // El grupo seleccionado en Cal 2 determina las coincidencias del Cal 1.
+                val rests = if (second) t == "descanso" else !CalendarRules.work223(d, group)
                 if (
                     s.text((if (second) "2" else "1") + "stars", "on") == "on" &&
                         (if (second) rests && CalendarRules.status(d, "A") == "descanso"
